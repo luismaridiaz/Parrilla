@@ -4259,14 +4259,14 @@ const GL3 = (() => {
   const VS = `
 attribute vec3 aP; attribute vec2 aUV; attribute vec3 aN; attribute vec4 aC; attribute vec2 aM;
 varying vec3 vP3;
-uniform vec3 uCam; uniform vec4 uScr; uniform vec2 uCS; uniform vec2 uNF; uniform float uFl;
+uniform vec3 uCam; uniform vec4 uScr; uniform vec2 uCS; uniform vec2 uNF; uniform float uFl; uniform float uMr;
 varying vec3 vD; varying vec3 vN; varying vec4 vC; varying vec2 vM; varying vec2 vUV; varying vec2 vW;
 void main(){
   vec3 d = aP - uCam; float fw = d.x*uCS.x + d.z*uCS.y, lf = d.x*uCS.y - d.z*uCS.x;
   float W = uScr.x, H = uScr.y, hor = uScr.z, f = uScr.w;
   float xc = -2.0*f/W*lf, yc = fw*(1.0-2.0*hor/H) + 2.0*f*d.y/H;
   float zc = fw*(uNF.y+uNF.x)/(uNF.y-uNF.x) - 2.0*uNF.y*uNF.x/(uNF.y-uNF.x);
-  gl_Position = vec4(xc*uFl, yc*uFl, zc, fw);
+  gl_Position = vec4(xc*uFl*uMr, yc*uFl, zc, fw);
   vP3 = aP; vD = d; vN = aN; vC = aC; vM = aM; vUV = aUV; vW = aP.xz;
 }`;
   const FS = `
@@ -4354,7 +4354,7 @@ void main(){
   float f = 1.0-exp(-pow(dist*uFog, 2.0));
   gl_FragColor = vec4(mix(col, uHor, f), base.a);
 }`;
-  const SKY_VS = `attribute vec2 aP; varying vec2 vP; uniform float uFl; void main(){ vP = aP; gl_Position = vec4(aP*uFl, 0.9999, 1.0); }`;
+  const SKY_VS = `attribute vec2 aP; varying vec2 vP; uniform float uFl; uniform float uMr; void main(){ vP = vec2(aP.x*uMr, aP.y); gl_Position = vec4(aP*uFl, 0.9999, 1.0); }`;
   const SKY_FS = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -4439,8 +4439,8 @@ void main(){
       if (!gl) return false;
       prog = mk(VS, FS, ['aP', 'aUV', 'aN', 'aC', 'aM']);
       skyP = mk(SKY_VS, SKY_FS, ['aP']);
-      ['uFl', 'uCam', 'uScr', 'uCS', 'uNF', 'uSun', 'uTop', 'uHor', 'uFog', 'uGlow', 'uFac', 'uNoi', 'uLum', 'uWet', 'uSunI', 'uTint', 'uL', 'uLD', 'uLn'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
-      ['uFl', 'uScr', 'uCS', 'uSun', 'uTop', 'uHor', 'uNoi', 'uT', 'uSunI', 'uCloud', 'uLum'].forEach(n => { SU[n] = gl.getUniformLocation(skyP, n); });
+      ['uFl', 'uMr', 'uCam', 'uScr', 'uCS', 'uNF', 'uSun', 'uTop', 'uHor', 'uFog', 'uGlow', 'uFac', 'uNoi', 'uLum', 'uWet', 'uSunI', 'uTint', 'uL', 'uLD', 'uLn'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+      ['uFl', 'uMr', 'uScr', 'uCS', 'uSun', 'uTop', 'uHor', 'uNoi', 'uT', 'uSunI', 'uCloud', 'uLum'].forEach(n => { SU[n] = gl.getUniformLocation(skyP, n); });
       buf = gl.createBuffer(); skyBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       texN = noiseTex(); texF = facadeTex();
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; }, false);
@@ -4538,13 +4538,13 @@ void main(){
     gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     const top = o.top.map(v => v / 255), hor = o.hor_.map(v => v / 255);
     // cielo
-    gl.useProgram(skyP); gl.uniform1f(SU.uFl, o.flip ? -1 : 1); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    gl.useProgram(skyP); gl.uniform1f(SU.uFl, o.flip ? -1 : 1); gl.uniform1f(SU.uMr, o.mir ? -1 : 1); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     gl.uniform4f(SU.uScr, W, H, o.hor, o.f); gl.uniform2f(SU.uCS, o.sn, o.cs); gl.uniform3f(SU.uSun, SUN[0], SUN[1], SUN[2]); gl.uniform3f(SU.uTop, top[0], top[1], top[2]); gl.uniform3f(SU.uHor, hor[0], hor[1], hor[2]); gl.uniform1f(SU.uT, tNow); gl.uniform1f(SU.uSunI, o.sunI == null ? 1 : o.sunI); gl.uniform1f(SU.uCloud, o.cloud || 0); gl.uniform1f(SU.uLum, o.lum == null ? 1 : o.lum);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texN); gl.uniform1i(SU.uNoi, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3); gl.disableVertexAttribArray(4);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // escena
-    gl.useProgram(prog); gl.uniform1f(U.uFl, o.flip ? -1 : 1);
+    gl.useProgram(prog); gl.uniform1f(U.uFl, o.flip ? -1 : 1); gl.uniform1f(U.uMr, o.mir ? -1 : 1);
     gl.uniform3f(U.uCam, o.cam[0], o.cam[1], o.cam[2]); gl.uniform4f(U.uScr, W, H, o.hor, o.f); gl.uniform2f(U.uCS, o.sn, o.cs); gl.uniform2f(U.uNF, 0.35, 1400);
     gl.uniform3f(U.uSun, SUN[0], SUN[1], SUN[2]); gl.uniform3f(U.uTop, top[0], top[1], top[2]); gl.uniform3f(U.uHor, hor[0], hor[1], hor[2]); gl.uniform1f(U.uFog, o.fog || 0.0032); gl.uniform1f(U.uGlow, o.glow || 0); gl.uniform1f(U.uLum, o.lum == null ? 1 : o.lum); gl.uniform1f(U.uWet, o.wet || 0); gl.uniform1f(U.uSunI, o.sunI == null ? 1 : o.sunI); const tn = o.tint || [1, 1, 1]; gl.uniform3f(U.uTint, tn[0], tn[1], tn[2]);
     { const L = o.lights || [], n = Math.min(8, L.length), a = new Float32Array(32), b = new Float32Array(16); for (let i = 0; i < n; i++) { a[i * 4] = L[i][0]; a[i * 4 + 1] = L[i][1]; a[i * 4 + 2] = L[i][4] == null ? 1 : L[i][4]; b[i * 2] = L[i][2]; b[i * 2 + 1] = L[i][3]; } gl.uniform4fv(U.uL, a); gl.uniform2fv(U.uLD, b); gl.uniform1i(U.uLn, n); }
@@ -4565,6 +4565,117 @@ void main(){
   return { init, begin, end, hide, active, ground, poly3, mesh, shadow, puff, stats, K, SUN, parseCol };
 })();
 if (typeof module !== 'undefined') module.exports = GL3;
+
+</script>
+<script>
+/* glb — lector de modelos glTF binario (.glb) → malla de caras del motor (mini3d/gl3d). Sin dependencias.
+   Uso:  const m = GLB.carFromBuffer(arrayBuffer, { L: largoObjetivo, zc: centroZ })  →  [caras] con .dim {L,W,H,zc}
+   Convenciones glTF = motor: +Y arriba, +Z morro del coche, +X izquierda del coche.
+   Soporta: nodos con matriz o TRS, mallas de triángulos, índices 8/16/32 bits, color base, metal, transparencia (cristal), emisivo.
+   Ruedas: se detectan por nombre de nodo/malla (wheel, rueda, tire, tyre, neum, llanta, rim) y se reparten en 4 cuadrantes
+   (DI, DD, TI, TD) para que giren y viren como las del coche del juego.
+   No soporta: texturas (solo color base), animaciones, sparse accessors, buffers externos (.gltf con .bin aparte), compresión Draco/meshopt.
+   Límite: 60.000 triángulos (el renderizador recorre las caras en JavaScript cada fotograma). */
+const GLB = (() => {
+  'use strict';
+  const CT = { 5120: [1, 'getInt8'], 5121: [1, 'getUint8'], 5122: [2, 'getInt16'], 5123: [2, 'getUint16'], 5125: [4, 'getUint32'], 5126: [4, 'getFloat32'] };
+  const NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+  const MAXTRI = 60000;
+  const mulM = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+  const trs = (t, q, s) => {
+    const [x, y, z, w] = q, xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+    return [(1 - 2 * (yy + zz)) * s[0], (2 * (xy + wz)) * s[0], (2 * (xz - wy)) * s[0], 0, (2 * (xy - wz)) * s[1], (1 - 2 * (xx + zz)) * s[1], (2 * (yz + wx)) * s[1], 0,
+      (2 * (xz + wy)) * s[2], (2 * (yz - wx)) * s[2], (1 - 2 * (xx + yy)) * s[2], 0, t[0], t[1], t[2], 1];
+  };
+  const xf = (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
+  const xn = (m, n) => { const v = [m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2], m[2] * n[0] + m[6] * n[1] + m[10] * n[2]], l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const srgb = v => Math.max(0, Math.min(255, Math.round(255 * Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2))));
+  const WH = /wheel|rueda|tire|tyre|neum|llanta|rim|hub/i, LIGHT = /light|lamp|faro|luz|piloto|lens|led/i, GLASS = /glass|window|cristal|ventana|windshield|parabrisas|lunas?/i, METAL = /chrome|cromo|metal|steel|rim|llanta|alu/i, RUB = /tire|tyre|neum|rubber|goma|caucho/i;
+
+  function parse(buf) {
+    const dv = new DataView(buf);
+    if (buf.byteLength < 20 || dv.getUint32(0, true) !== 0x46546C67) throw new Error('No es un archivo .glb (glTF binario)');
+    let off = 12, J = null, bin = null;
+    while (off + 8 <= buf.byteLength) {
+      const len = dv.getUint32(off, true), typ = dv.getUint32(off + 4, true), d = buf.slice(off + 8, off + 8 + len);
+      if (typ === 0x4E4F534A) J = JSON.parse(new TextDecoder().decode(d)); else if (typ === 0x004E4942 && !bin) bin = d;
+      off += 8 + len;
+    }
+    if (!J || !bin) throw new Error('El .glb no trae datos binarios');
+    if ((J.extensionsRequired || []).some(e => /draco|meshopt/i.test(e))) throw new Error('Modelo comprimido (Draco/meshopt): expórtalo sin compresión');
+    return { J, bin, dv: new DataView(bin) };
+  }
+  function readAcc(G, i) {
+    const J = G.J, a = J.accessors[i]; if (a.sparse) throw new Error('Accessor "sparse" no soportado');
+    const bv = J.bufferViews[a.bufferView], [sz, get] = CT[a.componentType], nc = NC[a.type], stride = bv.byteStride || sz * nc, base = (bv.byteOffset || 0) + (a.byteOffset || 0);
+    const out = new Float64Array(a.count * nc);
+    for (let k = 0; k < a.count; k++) for (let c = 0; c < nc; c++) out[k * nc + c] = G.dv[get](base + k * stride + c * sz, true);
+    return out;
+  }
+  /* Convierte el .glb en una lista de triángulos en coordenadas de modelo */
+  function tris(G) {
+    const J = G.J, out = [], sc = (J.scenes || [{ nodes: [0] }])[J.scene || 0];
+    let count = 0;
+    const walk = (ni, pm) => {
+      const n = J.nodes[ni], lm = n.matrix ? n.matrix : trs(n.translation || [0, 0, 0], n.rotation || [0, 0, 0, 1], n.scale || [1, 1, 1]), M = mulM(pm, lm);
+      if (n.mesh != null) {
+        const me = J.meshes[n.mesh], nm = (n.name || '') + ' ' + (me.name || '');
+        for (const pr of me.primitives) {
+          if (pr.mode != null && pr.mode !== 4) continue;
+          const P = readAcc(G, pr.attributes.POSITION), N = pr.attributes.NORMAL != null ? readAcc(G, pr.attributes.NORMAL) : null;
+          const I = pr.indices != null ? readAcc(G, pr.indices) : Array.from({ length: P.length / 3 }, (_, i) => i);
+          const mat = pr.material != null ? J.materials[pr.material] : {}, pb = mat.pbrMetallicRoughness || {}, bc = pb.baseColorFactor || [0.8, 0.8, 0.8, 1], em = mat.emissiveFactor || [0, 0, 0];
+          const info = { nm, mn: mat.name || '', col: [srgb(bc[0]), srgb(bc[1]), srgb(bc[2])], a: bc[3], blend: mat.alphaMode === 'BLEND', met: pb.metallicFactor == null ? 1 : pb.metallicFactor, rou: pb.roughnessFactor == null ? 1 : pb.roughnessFactor, em: em[0] + em[1] + em[2] > 0.05 };
+          for (let t = 0; t + 2 < I.length; t += 3) {
+            const ids = [I[t], I[t + 1], I[t + 2]];
+            out.push({ p: ids.map(i => xf(M, [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])), vn: N ? ids.map(i => xn(M, [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]])) : null, info });
+            if (++count > MAXTRI) throw new Error('Modelo demasiado pesado (' + MAXTRI + ' triángulos como máximo): simplifícalo en Blender');
+          }
+        }
+      }
+      (n.children || []).forEach(c => walk(c, M));
+    };
+    sc.nodes.forEach(n => walk(n, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+    return out;
+  }
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  /* opts: {L: largo deseado en m, zc: desplazamiento del centro en Z} → caras del motor con .dim */
+  function carFromBuffer(buf, opts) {
+    opts = opts || {}; const G = parse(buf), T = tris(G); if (!T.length) throw new Error('El modelo no tiene triángulos');
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    T.forEach(t => t.p.forEach(q => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); }));
+    const L0 = z1 - z0 || 1, k = opts.L ? opts.L / L0 : 1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, zc = opts.zc || 0;
+    const mv = q => [(q[0] - cx) * k, (q[1] - y0) * k, (q[2] - cz) * k + zc];
+    const faces = [], wheelF = [];
+    T.forEach(t => {
+      const p = t.p.map(mv), n = (() => { const a = cross([p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]]), l = Math.hypot(a[0], a[1], a[2]); return l > 1e-12 ? [a[0] / l, a[1] / l, a[2] / l] : null; })();
+      if (!n) return;
+      const I = t.info, f = { p, c: I.col, n }; if (t.vn) f.vn = t.vn;
+      const name = I.nm + ' ' + I.mn, isW = WH.test(I.nm) && !LIGHT.test(name);
+      if (isW) { f.wh = 1; if (METAL.test(name) && !RUB.test(name) || (I.met > 0.6 && !RUB.test(name))) f.mt = 1; wheelF.push(f); }
+      else if (I.blend || I.a < 0.9 || GLASS.test(name)) { f.gl = 1; f.win = 1; }
+      else if (I.em || LIGHT.test(name)) {
+        f.e = 1; const cen = (p[0][2] + p[1][2] + p[2][2]) / 3 - zc;
+        if (cen > 0) f.hl = 1; else f.tl = 1;
+        if (!I.em && f.tl) f.c = [200, 24, 28]; else if (!I.em && f.hl) f.c = [255, 246, 220];
+      }
+      else if (I.met > 0.6 && I.rou < 0.6) f.mt = 1;
+      else if (I.rou < 0.65) f.pt = 1;
+      faces.push(f);
+    });
+    /* ruedas: cuadrantes por centro de la carrocería */
+    if (wheelF.length) {
+      const q = [[], [], [], []];
+      wheelF.forEach(f => { const c = f.p.reduce((s, v) => [s[0] + v[0] / 3, s[1] + v[1] / 3, s[2] + v[2] / 3], [0, 0, 0]); f.wi = (c[2] - zc > 0 ? 0 : 2) + (c[0] > 0 ? 0 : 1); q[f.wi].push(f); });
+      q.forEach((fs, i) => { if (!fs.length) return; const c = [0, 0, 0]; let n = 0; fs.forEach(f => f.p.forEach(v => { c[0] += v[0]; c[1] += v[1]; c[2] += v[2]; n++; })); const wc = [c[0] / n, c[1] / n, c[2] / n]; fs.forEach(f => { f.wc = wc; }); });
+    }
+    faces.dim = { L: (z1 - z0) * k, W: (x1 - x0) * k, H: (y1 - y0) * k, zc };
+    faces.info = { tris: faces.length, wheels: wheelF.length, k };
+    return faces;
+  }
+  return { parse, carFromBuffer, MAXTRI };
+})();
+if (typeof module !== 'undefined') module.exports = GLB;
 
 </script>
 <script>
@@ -4603,6 +4714,13 @@ const VSPEC = {   // masa de combustible a tope (kg); EV = 0 (la batería no pes
   sport: { tank: 50, label: 'Deportivo' }, ev_sport: { tank: 0, label: 'Eléctrico AWD' }, hyper: { tank: 70, label: 'Hiperdeportivo' },
   f1: { tank: 100, label: 'Monoplaza' }, van: { tank: 60, label: 'Furgoneta' }, truck_light: { tank: 110, label: 'Camión ligero' }
 };
+const SURFS = {
+  asfalto: { n: 'Asfalto', ic: '🛣', grip: 1, wear: 1, road: '#38383d', ground: null, dust: null },
+  grava: { n: 'Grava', ic: '🪨', grip: 0.74, wear: 1.5, road: '#8d7a58', ground: '#6b6a3a', dust: [190, 160, 110, 110] },
+  barro: { n: 'Barro', ic: '🟤', grip: 0.62, wear: 1.3, road: '#5b4430', ground: '#4a3a24', dust: [75, 56, 38, 130] },
+  nieve: { n: 'Nieve', ic: '❄', grip: 0.42, wear: 0.45, road: '#e4ecf0', ground: '#f0f5f7', dust: [255, 255, 255, 120] }
+};
+const EVCAP = { ev_hatch: 54, ev_sport: 90 }, CONS = { hatch: 7.5, hybrid: 4.8, sport: 11, hyper: 14, f1: 40, van: 9, truck_light: 14, ev_hatch: 16, ev_sport: 20 };   // kWh o L por 100 km típicos (referencia del modelo arcade)
 const catalog = V.catalog().reduce((m, v) => { m[v.id] = v; return m; }, {});
 const vLabel = id => (VSPEC[id] && VSPEC[id].label) || (catalog[id] && catalog[id].label) || id;
 const PAINTS = ['#ff5a36', '#2e6fd1', '#ffc233', '#4cd17a', '#e8e8ec', '#8a56d6', '#ff7ab8', '#1d1d1f'];
@@ -4637,7 +4755,8 @@ const FREE_TRACKS = ['karting', 'trebol', 'oval', 'horquillas', 'nordschleife', 
 
 function loadTrack(name) {
   trackName = name;
-  track = Tr.createTrack(name);
+  const cu = name.startsWith('c:') && (LS.get('tracks', {})[name.slice(2)]);
+  track = cu ? Tr.fromText(cu.text, cu.w || 12) : Tr.createTrack(name);
   track.width = Math.max(MINW, (track.width || 10) * WIDE);
   poly = Tr.polyline(track, 1.2);
   trackL = track.totalLength || poly[poly.length - 1].s;
@@ -4696,7 +4815,7 @@ function wxForecast(script) {
 }
 
 /* ═════════ Parrilla · coches, IA, física de carrera, daños, desgaste, combustible, boxes ═════════ */
-const R = { st: 'none', t: 0, simT: 0, laps: 3, cars: [], count: 0, fastest: null, cov: 0.65, fuelK: 1, wearK: {}, pitOn: true, events: [], order: [], players: [], finT: null };
+const R = { st: 'none', t: 0, simT: 0, laps: 3, cars: [], count: 0, fastest: null, cov: 0.65, fuelK: 1, wearK: {}, pitOn: true, surf: 'asfalto', eco: false, events: [], order: [], players: [], finT: null };
 let cars = [];
 const wrapRel = s => { let d = (s - S0) % trackL; if (d > trackL / 2) d -= trackL; if (d < -trackL / 2) d += trackL; return d; };
 const dimCache = {};
@@ -4724,11 +4843,11 @@ function applyCar(c) {
   const eff = WX.wet * (c.cmp === 'W' ? cm.wetK : 1);
   v.condMuS = b.dr[0] - (b.dr[0] - b.we[0]) * eff; v.condMuD = b.dr[1] - (b.dr[1] - b.we[1]) * eff;
   let aq = 1; if (c.cmp !== 'W' && WX.wet > 0.65) aq = 1 - 0.14 * sstep(0.65, 1, WX.wet) * sstep(18, 45, Math.abs(v.u));
-  const gk = (1 + 0.025 * u.tyre) * cm.grip * (1 - 0.05 * dmgF) * aq;
+  const SF = SURFS[R.surf] || SURFS.asfalto, gk = (1 + 0.025 * u.tyre) * cm.grip * (1 - 0.05 * dmgF) * aq * SF.grip * (c.setup ? c.setup.grip : 1);
   v.muStatic = b.ms * gk; v.muDynamic = b.md * gk;
   v.brakeTorqueMax = b.br * (1 + 0.08 * u.brake) * (1 - 0.3 * Math.max(c.dmg.f, c.dmg.r));
-  v.mass = b.mass * (1 - 0.025 * u.mass) + c.fuel * c.tank;
-  v.wearRatePerMJ = b.wear * cm.wear * (R.wearK[c.id] || 1);
+  v.mass = b.mass * (1 - 0.025 * u.mass) + c.fuel * c.tank + (c.setup ? c.setup.ballast : 0);
+  v.wearRatePerMJ = b.wear * cm.wear * (R.wearK[c.id] || 1) * SF.wear * (c.setup ? c.setup.wear : 1);
 }
 function tyreWear(c) { const k = c.veh.contacts; let s = 0; for (let i = 0; i < k.length; i++) s += k[i].wear || 0; return s / k.length; }
 function setTyresNew(c, cmp) { c.veh.contacts.forEach(k => { k.wear = 0; k.chem = 0; k.T = c.veh.ambientC; }); c.cmp = cmp; c.age = 0; }
@@ -4867,7 +4986,7 @@ function aiControl(c, scale) {
   const offA = clamp(ai.off, -half - rl0, half - rl0);
   let tgx, tgz, vt;
   const ab = 9.81 * ai.brakeG * (0.62 + 0.3 * sk) * (1 - 0.30 * eff) * (1 - 0.25 * c.dmgTot);
-  const vs = (0.76 + 0.22 * sk) * (1 - 0.20 * eff) * (c.pw < 1 ? 0.5 + 0.5 * c.pw : 1) * (scale || 1) * (1 - 0.06 * Math.min(1, tyreWear(c) / 0.7));
+  const vs = (0.76 + 0.22 * sk) * (1 - 0.20 * eff) * (1 - 0.55 * (1 - (SURFS[R.surf] || SURFS.asfalto).grip)) * (c.pw < 1 ? 0.5 + 0.5 * c.pw : 1) * (scale || 1) * (1 - 0.06 * Math.min(1, tyreWear(c) / 0.7));
   if (ai.mode) {                                                       // boxes
     const pp = ai.pp; let k = ai.pi, bd2 = 1e18;
     for (let q = ai.pi; q < Math.min(pp.length, ai.pi + 30); q++) { const dx = pp[q].x - car.x, dz = pp[q].z - car.z, d = dx * dx + dz * dz; if (d < bd2) { bd2 = d; k = q; } }
@@ -5014,7 +5133,7 @@ function newCar(o) {
 
 /* ═════════ Parrilla · sesión de carrera: parrilla, semáforo, vueltas, boxes, clasificación, fantasma ═════════ */
 const GH = { cur: null, rec: [], best: null, key: '' };      // fantasma: grabación en curso y mejor vuelta guardada
-const ghKey = (tn, id) => 'g.' + tn + '.' + id;
+const ghKey = (tn, id) => 'g.' + tn + (R.surf && R.surf !== 'asfalto' ? '~' + R.surf : '') + '.' + id;
 function ghEncode(arr) { const o = []; let p = [0, 0, 0, 0]; for (let i = 0; i < arr.length; i += 4) { const q = [Math.round(arr[i] * 10), Math.round(arr[i + 1] * 10), Math.round(arr[i + 2] * 1000), Math.round(arr[i + 3] * 10)]; o.push(q[0] - p[0], q[1] - p[1], q[2] - p[2], q[3] - p[3]); p = q; } return o; }
 function ghDecode(d) { const a = []; let p = [0, 0, 0, 0]; for (let i = 0; i < d.length; i += 4) { p = [p[0] + d[i], p[1] + d[i + 1], p[2] + d[i + 2], p[3] + d[i + 3]]; a.push(p[0] / 10, p[1] / 10, p[2] / 1000, p[3] / 10); } return a; }
 function ghLoad(tn, id) { const g = LS.get(ghKey(tn, id), null); if (!g || !g.d || !g.t) return null; return { t: g.t, a: ghDecode(g.d), id }; }
@@ -5034,7 +5153,7 @@ function ghTimeAtS(g, s) {                                          // tiempo qu
 function startRace(cfg) {
   cfg = Object.assign({ track: 'karting', laps: 3, day: 'dia', script: [], cls: 'A', veh: ['hatch'], nAI: 7, diff: SAVE.cfg.diff, cov: 0.65, pit: true, names: ['Tú', 'J2'], paints: [PAINTS[0], PAINTS[1]], cmp: ['M', 'M'], fuel0: 1, grid: null, champ: false, round: 0 }, cfg);
   loadTrack(cfg.track);
-  R.cfg = cfg; R.laps = cfg.laps; R.pitOn = cfg.pit && PIT.on; R.cov = R.pitOn ? cfg.cov : 1.3;
+  R.cfg = cfg; R.laps = cfg.laps; R.pitOn = cfg.pit && PIT.on && !cfg.eco; R.surf = cfg.surf || 'asfalto'; R.eco = !!cfg.eco; R.cov = R.pitOn ? cfg.cov : (cfg.eco ? cfg.cov : 1.3);
   R.fuelK = 1 / (R.cov * R.laps * trackL * 0.45);
   R.st = 'grid'; R.count = 6.2; R.t = 0; R.simT = 0; R.fastest = null; R.events = []; R.fr = 0; R.finT = null; R.resDone = false;
   wxSet(cfg.day, cfg.script);
@@ -5049,7 +5168,7 @@ function startRace(cfg) {
   const base = { diff: { facil: 56, normal: 72, dificil: 88 }[cfg.diff] || 72 };
   for (let i = 0; i < nP; i++) {
     const c = newCar({ id: ids[i], name: cfg.names[i] || ('J' + (i + 1)), color: cfg.paints[i] || PAINTS[i], player: true, pidx: i, kind: 'p' + (i + 1), ups: upsOf(ids[i]) });
-    c.cmp = cfg.cmp[i] || 'M'; c.fuel = cfg.fuel0; R.players.push(c); cars.push(c);
+    c.setup = (cfg.setup && cfg.setup[i]) || null; c.cmp = cfg.cmp[i] || 'M'; c.fuel = cfg.fuel0; R.players.push(c); cars.push(c);
   }
   const avgUp = Math.round(R.players.reduce((s, c) => s + upTotal(c.id), 0) / Math.max(1, nP) / 4 * 0.8);
   const names = cfg.aiList ? cfg.aiList.map(a => a.name) : AI_NAMES.slice().sort(() => Math.random() - 0.5);
@@ -5134,7 +5253,10 @@ function simStep(h) {
     /* combustible */
     if (go && !c.dnf) {
       const sp = Math.hypot(v.u, v.v), rp = v.engineRPM / (v.transmission.maxRPM || 7000), ev = c.tank === 0;
-      c.fuel = Math.max(0, c.fuel - (0.2 + 0.8 * inp.throttle) * (ev ? 1 : 0.4 + 0.6 * rp) * Math.max(sp, 4) * h * R.fuelK);
+      const dem = (0.2 + 0.8 * inp.throttle) * (ev ? 1 : 0.4 + 0.6 * rp) * Math.max(sp, 4) * h * R.fuelK * (R.eco && !c.player ? 0.62 : 1);
+      c.fuel = Math.max(0, c.fuel - dem);
+      if (ev && inp.throttle < 0.05) c.fuel = Math.min(1, c.fuel + (0.1 + 0.55 * inp.brake) * sp * h * R.fuelK * 0.5);
+      c.fuelUsed = (c.fuelUsed || 0) + dem;
     }
     /* posición en pista y vueltas */
     const s = windowS(c, v.x, v.z); c.s = s;
@@ -5248,8 +5370,9 @@ function dentMesh(base, dents) {
   }
   return out;
 }
+const CUSTOM = {};   // modelos .glb importados (solo en memoria), por id de coche
 function meshOf(c) {
-  const base = M3.carMesh(c.id, c.veh, c.color, true);
+  const base = CUSTOM[c.id] || M3.carMesh(c.id, c.veh, c.color, true);
   if (!c.dents.length) return base;
   if (!c.mesh) c.mesh = dentMesh(base, c.dents);
   return c.mesh;
@@ -5281,13 +5404,14 @@ function drawTrackGL(p, cam) {
   }
   const g2 = (A, B, C, D, col, tex) => GL3.ground([[A[0], A[2]], [B[0], B[2]], [C[0], C[2]], [D[0], D[2]]], col, tex);
   const day = DAYS[WX.day].lum > 0.5;
-  GL3.ground([[-4000, -4000], [4000, -4000], [4000, 4000], [-4000, 4000]], day ? '#35542f' : '#2c4a28', 1);
+  const SFC = SURFS[R.surf] || SURFS.asfalto;
+  GL3.ground([[-4000, -4000], [4000, -4000], [4000, 4000], [-4000, 4000]], SFC.ground ? (day ? SFC.ground : '#1d2430') : (day ? '#35542f' : '#2c4a28'), 1);
   for (let k = 0; k < pts.length - 1; k++) {
     const p0 = pts[k], q = pts[k + 1], st = Math.floor(p0.i / 5) % 2, a = p0.a, b = q.a;
     const L = o => W3(a, p0.nx, p0.nz, o), L2 = o => W3(b, q.nx, q.nz, o);
     g2(L(w / 2 + 0.7), L(w / 2), L2(w / 2), L2(w / 2 + 0.7), st ? '#d33' : '#eee', 2);                // piano
     g2(L(-w / 2), L(-w / 2 - 0.7), L2(-w / 2 - 0.7), L2(-w / 2), st ? '#d33' : '#eee', 2);
-    g2(L(w / 2), L(-w / 2), L2(-w / 2), L2(w / 2), st ? '#3d3d42' : '#38383d', 0);                       // asfalto
+    g2(L(w / 2), L(-w / 2), L2(-w / 2), L2(w / 2), SFC.ground ? (st ? SFC.road : SFC.road) : (st ? '#3d3d42' : '#38383d'), 0);                       // superficie
     g2(L(w / 2 - 0.25), L(w / 2 - 0.45), L2(w / 2 - 0.45), L2(w / 2 - 0.25), '#e8e8ec', 2); g2(L(-w / 2 + 0.45), L(-w / 2 + 0.25), L2(-w / 2 + 0.25), L2(-w / 2 + 0.45), '#e8e8ec', 2);
     if (st) { for (const f of [-0.33, 0, 0.33]) g2(L(w * f + 0.1), L(w * f - 0.1), L2(w * f - 0.1), L2(w * f + 0.1), 'rgba(255,255,255,.35)', 2); }
     const rel = wrapRel(a.s), relB = wrapRel(b.s);
@@ -5351,24 +5475,47 @@ function renderView(p, vp, idx) {
   }
   const ok = GL3.begin({ flip: !!(R.table && idx === 1), W, H: Hh, CW, CH, vx: vp.x, vy: CH - vp.y - vp.h, cam: [cxw, hgt, czw], sn, cs, f, hor, top: col.top, hor_: col.hor, fog: col.fog, lum: col.lum, sunI: col.sunI, cloud: WX.cloud, wet: WX.wet, tint: col.tint, lights });
   if (!ok) return;
-  drawTrackGL(p, { cxw, czw });
-  const vis = (x, z, rad, maxF) => { const dx = x - cxw, dz = z - czw, fw = dx * sn + dz * cs, lf = dx * cs - dz * sn; return fw > -rad && fw < maxF + rad && Math.abs(lf) < fw * 1.8 + rad + 18; };
+  const fill = (cx, cz, ssn, scs, mir) => {
+  drawTrackGL(p, { cxw: cx, czw: cz });
+  const vis = (x, z, rad, maxF) => { const dx = x - cx, dz = z - cz, fw = dx * ssn + dz * scs, lf = dx * scs - dz * ssn; return fw > -rad && fw < maxF + rad && Math.abs(lf) < fw * 1.8 + rad + 18; };
   const wetSpray = WX.wet > 0.25;
   cars.forEach(c => {
     if (c.out || !vis(c.veh.x, c.veh.z, 8, 260)) return;
     const mm = meshOf(c), vv = c.veh, brk = c.lastInp && c.lastInp.brake > 0.2;
-    GL3.mesh(mm, vv.x, vv.z, vv.psi, { brake: brk, noWin: c === p && hood, night, spin: c.wang, sw: vv._wheelSteer });
-    GL3.shadow(mm, vv.x, vv.z, vv.psi, WX.cloud > 0.5 ? 50 : 96);
+    if (!(mir && c === p)) { GL3.mesh(mm, vv.x, vv.z, vv.psi, { brake: brk, noWin: c === p && hood, night, spin: c.wang, sw: vv._wheelSteer }); GL3.shadow(mm, vv.x, vv.z, vv.psi, WX.cloud > 0.5 ? 50 : 96); }
+    if (brk) { const cs2 = Math.cos(vv.psi), sn2 = Math.sin(vv.psi), zr = mm.dim.zc - mm.dim.L / 2 - 0.05, hx = (mm.dim.W || 1.8) / 2 - 0.28, hy = clamp(mm.dim.H * 0.55, 0.5, 1.1); for (const sg of [-1, 1]) { const lx = sg * hx; GL3.puff(vv.x + lx * cs2 + zr * sn2, hy, vv.z - lx * sn2 + zr * cs2, 0.5, [255, 40, 30, 110], true); } }
     const sp = Math.hypot(vv.u, vv.v);
     if (wetSpray && sp > 18 && Math.random() < 0.7) { const s = Math.sin(vv.psi), co = Math.cos(vv.psi), bk = mm.dim.L / 2 + 0.3; GL3.puff(vv.x - s * bk + (Math.random() - .5) * 1.4, 0.5 + Math.random() * 0.4, vv.z - co * bk + (Math.random() - .5) * 1.4, 0.9 + sp * 0.02, [210, 214, 222, 70 + WX.wet * 50], false); }
+    { const SD = (SURFS[R.surf] || SURFS.asfalto).dust; if (SD && sp > 8 && Math.random() < 0.5) { const s = Math.sin(vv.psi), co = Math.cos(vv.psi), bk = mm.dim.L / 2 + 0.2; GL3.puff(vv.x - s * bk + (Math.random() - .5) * 1.6, 0.35 + Math.random() * 0.3, vv.z - co * bk + (Math.random() - .5) * 1.6, 0.8 + sp * 0.02, SD, false); } }
     if (c.dmgTot > 0.35 && sp > 3 && Math.random() < c.dmgTot) { const s = Math.sin(vv.psi), co = Math.cos(vv.psi); GL3.puff(vv.x + s * mm.dim.L * 0.35, 0.9 + Math.random() * .3, vv.z + co * mm.dim.L * 0.35, 0.7 + c.dmgTot, [40, 40, 44, 90], false); }
   });
   if (R.ghostOn && R.players[0] && R.players[0].laps >= 0 && !R.players[0].fin) {
     const p0 = R.players[0], tl = R.t - p0.marks[Math.max(0, p0.laps)], gp = ghPose(GH.best, tl);
     if (gp) { R.gpose = gp; const gm = M3.carMesh(GH.best.id, p0.veh, '#6fe3ff', true); GL3.mesh(gm, gp.x, gp.z, gp.psi, { ghost: 105, night }); }
   }
+  };
+  fill(cxw, czw, sn, cs, false);
   GL3.end();
+  if (hood && MIRP.on) drawMirrorsP(p, vp, v, dm, hgt, cxw, czw, col, fill);
   hud(p, vp, idx);
+}
+
+/* retrovisores en la vista de capó: laterales (y de nuevo la misma escena en espejo) */
+const MIRP = { on: true, ema: 0, n: 0 };
+function drawMirrorsP(p, vp, v, dm, hgt, ex, ez, col, fill) {
+  const t0 = performance.now(), psi = v.psi, lf = [Math.cos(psi), -Math.sin(psi)], fw = [Math.sin(psi), Math.cos(psi)], hw = (dm.W || 1.8) / 2, wide = vp.w >= vp.h;
+  const sw = vp.w * (wide ? 0.17 : 0.24), sh = vp.h * (wide ? 0.15 : 0.1), my = vp.h * 0.22;
+  const defs = [{ x: vp.w * 0.04, th: psi + Math.PI - 0.14, px: ex + lf[0] * (hw + 0.05) + fw[0] * 0.5, pz: ez + lf[1] * (hw + 0.05) + fw[1] * 0.5 },
+    { x: vp.w * 0.96 - sw, th: psi + Math.PI + 0.14, px: ex - lf[0] * (hw + 0.05) + fw[0] * 0.5, pz: ez - lf[1] * (hw + 0.05) + fw[1] * 0.5 }];
+  for (const m of defs) {
+    const sn = Math.sin(m.th), cs = Math.cos(m.th);
+    if (!GL3.begin({ mir: true, flip: !!(R.table && p === R.players[1]), W: sw | 0, H: sh | 0, CW, CH, vx: (vp.x + m.x) | 0, vy: (CH - vp.y - my - sh) | 0, cam: [m.px, hgt, m.pz], sn, cs, f: sw * 0.95, hor: sh * 0.46, top: col.top, hor_: col.hor, fog: col.fog, lum: col.lum, sunI: col.sunI, cloud: WX.cloud, wet: WX.wet, tint: col.tint, lights: [] })) break;
+    fill(m.px, m.pz, sn, cs, true); GL3.end();
+  }
+  ctx.save(); ctx.lineWidth = Math.max(3, vp.h * 0.008); ctx.strokeStyle = '#0c0d10';
+  for (const m of defs) { ctx.beginPath(); ctx.rect(vp.x + m.x - 2, vp.y + my - 2, sw + 4, sh + 4); ctx.stroke(); }
+  ctx.restore();
+  const dt = performance.now() - t0; MIRP.ema = MIRP.ema ? MIRP.ema * 0.95 + dt * 0.05 : dt; if (++MIRP.n > 90 && MIRP.ema > 13) { MIRP.on = false; toast('Retrovisores desactivados: el dispositivo va justo', 2200); }
 }
 
 /* ───────── HUD ───────── */
@@ -5546,7 +5693,7 @@ function uiOff() { UI.classList.remove('on'); $('top').style.display = 'flex'; }
 UI.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (!t) return; const a = t.dataset.a, p = t.dataset.p; if (ACT[a]) ACT[a](p, t); });
 const pill = (s) => '<span class="pill">' + s + '</span>';
 const swatch = c => '<span class="dot" style="background:' + c + '"></span>';
-const trk = n => TRACK_NAME[n] || n;
+const trk = n => TRACK_NAME[n] || (n.startsWith('c:') ? '✏ ' + n.slice(2) : n);
 const SEASON = [
   { track: 'karting', day: 'dia', script: [{ f: 0, rain: 0 }] },
   { track: 'trebol', day: 'tarde', script: [{ f: 0, rain: 0 }] },
@@ -5578,7 +5725,7 @@ const ACT = {
     ui('<h1>PARRILLA<small>campeonato de carreras · física Pacejka</small></h1><div class="card"><div class="col">' +
       (ch ? '<button class="big" data-a="champ">▶ Continuar campeonato · ronda ' + (ch.round + 1) + '/' + SEASON.length + '</button>' : '') +
       '<button class="big' + (ch ? ' s' : '') + '" data-a="champNew">' + (ch ? '↺ Nuevo campeonato' : '🏆 Campeonato (8 rondas)') + '</button>' +
-      '<button class="big s" data-a="quick">🏁 Carrera rápida</button><button class="big s" data-a="two">👥 2 jugadores (pantalla partida)</button><button class="big s" data-a="netMenu">📱 2 móviles (en red)</button>' +
+      '<button class="big s" data-a="quick">🏁 Carrera rápida</button><button class="big s" data-a="two">👥 2 jugadores (pantalla partida)</button><button class="big s" data-a="netMenu">📱 2 móviles (en red)</button><button class="big s" data-a="modes">🏁 Más modos · reto diario, contrarreloj, rally, eficiencia, laboratorio, editor</button><button class="big s" data-a="exit">‹ Salir</button>' +
       '<button class="big s" data-a="garage">🔧 Mejoras · ' + SAVE.pm + ' PM</button><button class="big s" data-a="opts">⚙ Ajustes</button></div></div>' +
       '<p class="muted">Controles: W/S gas y freno · A/D dirección · E/Q marchas · P boxes · C cámara · R recolocar · Esc pausa. Mando: RT/LT, stick, RB/LB, B boxes, Y recolocar, ↑ cámara. 2P: J1 = WASD, J2 = flechas o mando.</p>'); },
   opts() { const c = SAVE.cfg;
@@ -5607,7 +5754,7 @@ const ACT = {
   champEnd() { SAVE.champ = null; saveAll(); ACT.menu(); },
   quick() { SEL.back = 'quick'; SEL.mode = 'quick'; SEL.qt = SEL.qt || 'karting'; SEL.qd = SEL.qd || 'dia'; SEL.qw = SEL.qw || 0;
     const W = [{ n: 'Seco', s: [{ f: 0, rain: 0 }] }, { n: 'Lluvia desde la salida', s: [{ f: 0, rain: 0.6 }] }, { n: 'Variable (lluvia a mitad)', s: [{ f: 0, rain: 0 }, { f: 0.4, rain: 0.7 }, { f: 0.8, rain: 0 }] }]; SEL.W = W;
-    ui('<h1>Carrera rápida</h1><h2>Circuito</h2><div class="row">' + FREE_TRACKS.map(t => '<button class="s' + (t === SEL.qt ? ' sel' : '') + '" data-a="qt" data-p="' + t + '">' + trk(t) + '</button>').join('') + '</div><h2>Momento del día</h2><div class="row">' + Object.keys(DAYS).map(d => '<button class="s' + (d === SEL.qd ? ' sel' : '') + '" data-a="qd" data-p="' + d + '">' + DAYS[d].name + '</button>').join('') + '</div><h2>Clima</h2><div class="row">' + W.map((w, i) => '<button class="s' + (i === SEL.qw ? ' sel' : '') + '" data-a="qw" data-p="' + i + '">' + w.n + '</button>').join('') + '</div><h2>Clase y coche</h2>' + vehCards(SEL.veh, 'sveh') + '<h2>Color</h2>' + paints(SEL.paint, 'spaint') + '<div class="row"><button class="s" data-a="menu">‹ Volver</button><button data-a="pre" data-p="quick">Siguiente ›</button></div>'); },
+    ui(modeFix('<h1>Carrera rápida</h1><h2>Circuito</h2><div class="row">' + FREE_TRACKS.map(t => '<button class="s' + (t === SEL.qt ? ' sel' : '') + '" data-a="qt" data-p="' + t + '">' + trk(t) + '</button>').join('') + '</div><h2>Momento del día</h2><div class="row">' + Object.keys(DAYS).map(d => '<button class="s' + (d === SEL.qd ? ' sel' : '') + '" data-a="qd" data-p="' + d + '">' + DAYS[d].name + '</button>').join('') + '</div><h2>Clima</h2><div class="row">' + W.map((w, i) => '<button class="s' + (i === SEL.qw ? ' sel' : '') + '" data-a="qw" data-p="' + i + '">' + w.n + '</button>').join('') + '</div><h2>Clase y coche</h2>' + vehCards(SEL.veh, 'sveh') + '<h2>Color</h2>' + paints(SEL.paint, 'spaint') + '<div class="row"><button class="s" data-a="menu">‹ Volver</button><button data-a="pre" data-p="quick">Siguiente ›</button></div>')); },
   qt(p) { SEL.qt = p; ACT.quick(); }, qd(p) { SEL.qd = p; ACT.quick(); }, qw(p) { SEL.qw = +p; ACT.quick(); },
   two() { if (!NET.open) SEL.net = 0; SEL.back = 'two'; SEL.mode = 'two'; SEL.qt = SEL.qt || 'karting'; SEL.qd = SEL.qd || 'dia'; SEL.qw = SEL.qw || 0;
     const W = [{ n: 'Seco', s: [{ f: 0, rain: 0 }] }, { n: 'Lluvia desde la salida', s: [{ f: 0, rain: 0.6 }] }, { n: 'Variable', s: [{ f: 0, rain: 0 }, { f: 0.4, rain: 0.7 }, { f: 0.8, rain: 0 }] }]; SEL.W = W;
@@ -5620,24 +5767,25 @@ const ACT = {
     if (mode === 'champ') { const r = SEASON[ch.round]; tn = r.track; day = r.day; script = r.script; SEL.veh = ch.veh; SEL.paint = ch.paint; }
     else { tn = SEL.qt; day = SEL.qd; script = SEL.W[SEL.qw].s; }
     const laps = estLaps(tn, SEL.veh, SAVE.cfg.len);
-    SEL.pre = { tn, day, script, laps, cmp: (script[0].rain > 0.3 ? 'W' : 'M'), fuel: 100, two: mode === 'two', cov: 0.65 };
+    SEL.pre = { tn, day, script, laps, cmp: (script[0].rain > 0.3 ? 'W' : 'M'), fuel: 100, two: mode === 'two', cov: 0.65, surf: mode === 'quick' ? (SEL.qs || 'asfalto') : 'asfalto', tt: mode === 'quick' && SEL.qmode === 'tt', eco: mode === 'quick' && SEL.qmode === 'eco', daily: mode === 'quick' && SEL.qmode === 'tt' ? SEL.daily : null };
+    if (SEL.pre.tt) SEL.pre.laps = SEL.daily ? 3 : 5;
     ACT.preDraw();
   },
   preDraw() {
     const P = SEL.pre, f = wxForecast(P.script), pitOk = (loadTrack(P.tn), PIT.on);
     const cmps = ['S', 'M', 'H', 'W'].map(k => '<button class="s' + (P.cmp === k ? ' sel' : '') + '" data-a="pcmp" data-p="' + k + '" style="border-color:' + (P.cmp === k ? '#ffc233' : CMP[k].col) + '">' + CMP[k].name + '</button>').join('');
-    ui('<h1>' + trk(P.tn) + '<small>' + P.laps + ' vueltas · ' + DAYS[P.day].name + '</small></h1><div class="card"><div>Pronóstico: <b>' + f + '</b></div><div class="muted">Pista ' + track.width.toFixed(0) + ' m de ancho · ' + (trackL / 1000).toFixed(2) + ' km · ' + (pitOk ? 'calle de boxes disponible' : 'sin calle de boxes (no hay paradas)') + '</div></div>' +
+    ui(preFix('<h1>' + trk(P.tn) + '<small>' + P.laps + ' vueltas · ' + DAYS[P.day].name + '</small></h1><div class="card"><div>Pronóstico: <b>' + f + '</b></div><div class="muted">Pista ' + track.width.toFixed(0) + ' m de ancho · ' + (trackL / 1000).toFixed(2) + ' km · ' + (pitOk ? 'calle de boxes disponible' : 'sin calle de boxes (no hay paradas)') + '</div></div>' +
       '<h2>Estrategia</h2><div class="card"><div class="muted">Neumáticos de salida</div><div class="row">' + cmps + '</div><div class="muted">Blando: más agarre, se gasta antes · Duro: aguanta · Lluvia: solo compensa en mojado. El combustible alcanza el ' + (pitOk ? '65 %' : '130 %') + ' de la carrera: ' + (pitOk ? 'hace falta parar (P / BOX) y repostar.' : 'no hace falta parar.') + '</div>' +
       '<div class="row"><span>Combustible inicial</span><input type="range" min="40" max="100" value="' + P.fuel + '" oninput="SEL.pre.fuel=+this.value;document.getElementById(\'fv\').textContent=this.value+\' %\'"><b id="fv">' + P.fuel + ' %</b></div></div>' +
       (SEL.mode === 'quick' ? '<div class="row"><span>Vueltas</span><button class="s" data-a="plap" data-p="-1">−</button><b>' + P.laps + '</b><button class="s" data-a="plap" data-p="1">+</button></div>' : '') +
-      '<div class="row"><button class="s" data-a="' + (mode => mode === 'champ' ? 'champ' : (mode === 'two' || mode === 'net') ? 'two' : 'quick')(SEL.mode) + '">‹ Volver</button><button class="big" data-a="go">🏁 A la parrilla</button></div>'); },
+      '<div class="row"><button class="s" data-a="' + (mode => mode === 'champ' ? 'champ' : (mode === 'two' || mode === 'net') ? 'two' : 'quick')(SEL.mode) + '">‹ Volver</button><button class="big" data-a="go">🏁 A la parrilla</button></div>')); },
   pcmp(p) { SEL.pre.cmp = p; ACT.preDraw(); }, plap(p) { SEL.pre.laps = clamp(SEL.pre.laps + +p, 1, 40); ACT.preDraw(); },
   go() {
     const P = SEL.pre, ch = SAVE.champ, champ = SEL.mode === 'champ', two = SEL.mode === 'two' || SEL.mode === 'net', net = SEL.mode === 'net';
-    const cfg = { track: P.tn, laps: P.laps, day: P.day, script: P.script, cls: SEL.cls, veh: two ? [SEL.veh, SEL.veh2] : [SEL.veh], names: two ? ['J1', 'J2'] : [SAVE.cfg.name], paints: [PAINTS[SEL.paint], PAINTS[SEL.paint2]], cmp: [P.cmp, P.cmp], fuel0: P.fuel / 100, nAI: two ? 6 : 7, diff: SAVE.cfg.diff, champ, round: champ ? ch.round : 0, cov: P.cov, pit: true };
+    const cfg = { track: P.tn, laps: P.laps, day: P.day, script: P.script, cls: SEL.cls, veh: two ? [SEL.veh, SEL.veh2] : [SEL.veh], names: two ? ['J1', 'J2'] : [SAVE.cfg.name], paints: [PAINTS[SEL.paint], PAINTS[SEL.paint2]], cmp: [P.cmp, P.cmp], setup: [setupMods(SEL.veh, P.surf), two ? setupMods(SEL.veh2, P.surf) : null], fuel0: P.fuel / 100, nAI: two ? 6 : P.tt ? 0 : 7, diff: SAVE.cfg.diff, champ, round: champ ? ch.round : 0, cov: P.eco ? 0.8 : P.cov, pit: !P.tt && !P.eco, surf: P.surf, eco: P.eco, tt: P.tt, daily: P.daily };
     if (champ) { cfg.aiList = ch.ai; cfg.grid = Object.keys(ch.pts).sort((a, b) => ch.pts[b] - ch.pts[a]); }
     uiOff(); toast('Cargando…', 800);
-    setTimeout(() => { R.mode = SEL.mode; cfg.table = SEL.mode === 'two' && !!SEL.table; startRace(cfg); R.onOver = net ? (() => { showResults(); netOnOver(); }) : showResults; if (net) netStartHost(cfg); uiOff(); lastT = performance.now(); running = true; }, 30);
+    setTimeout(() => { R.mode = SEL.mode; cfg.table = SEL.mode === 'two' && !!SEL.table; startRace(cfg); R.onOver = net ? (() => { showResults(); netOnOver(); }) : cfg.tt ? ttOver : showResults; if (net) netStartHost(cfg); uiOff(); lastT = performance.now(); running = true; }, 30);
   },
   garage() {
     const ids = Object.keys(VSPEC); SEL.gid = SEL.gid || SEL.veh || 'hatch'; const id = SEL.gid, u = upsOf(id);
@@ -5645,6 +5793,7 @@ const ACT = {
   gid(p) { SEL.gid = p; ACT.garage(); },
   buy(k) { const u = upsOf(SEL.gid), c = upCost(u[k]); if (u[k] >= UPMAX || SAVE.pm < c) return; SAVE.pm -= c; u[k]++; saveAll(); ACT.garage(); },
   resume() { uiOff(); R.paused = false; lastT = performance.now(); },
+  exit() { if (history.length > 1) history.back(); else { try { window.close(); } catch (e) {} toast('No hay página anterior', 1800); } },
   retry() { if (R.net) { toast('No disponible en partida en red', 1500); return; } ACT.go(); },
   quit() { R.paused = false; R.st = 'none'; R.players = []; netClose(true); ACT.menu(); }
 };
@@ -5677,7 +5826,8 @@ function showResults() {
     if (!champ) pm = Math.round(pm * 0.6);
     SAVE.pm += pm; SAVE.done++;
     if (champ && ch) { cl.forEach(r => { ch.pts[r.c.name] = (ch.pts[r.c.name] || 0) + (pts[r.c.name] || 0); }); ch.round++; }
-    saveAll(); extra = '<div class="card">+' + mine + ' puntos · <b>+' + pm + ' PM</b> para mejoras' + (me.best ? ' · mejor vuelta ' + fmtT(me.best) : '') + (me.pstops ? ' · ' + me.pstops + ' parada(s)' : '') + '</div>';
+    extra += resExtra(me, cl);
+    saveAll(); extra += '<div class="card">+' + mine + ' puntos · <b>+' + pm + ' PM</b> para mejoras' + (me.best ? ' · mejor vuelta ' + fmtT(me.best) : '') + (me.pstops ? ' · ' + me.pstops + ' parada(s)' : '') + '</div>';
   }
   const rows = cl.map(r => '<tr class="' + (r.c.player ? 'me' : '') + '"><td>' + r.pos + '</td><td>' + swatch(r.c.color) + r.c.name + '</td><td>' + vLabel(r.c.id) + '</td><td class="n">' + fmtT(r.c.best) + (fl && fl.c === r.c.name ? ' 🟣' : '') + '</td><td class="n">' + r.gap + '</td>' + (R.players.length === 1 ? '<td class="n">' + (pts[r.c.name] || 0) + '</td>' : '') + '</tr>').join('');
   ui('<h1>' + (R.players.length > 1 ? 'Resultado' : myPos === 1 ? '🏆 ¡Victoria!' : me.dnf ? 'Abandono' : 'Meta · P' + myPos) + '<small>' + trk(trackName) + ' · ' + R.laps + ' v</small></h1><table><tr><th>#</th><th>Piloto</th><th>Coche</th><th class="n">Mejor</th><th class="n">Tiempo</th>' + (R.players.length === 1 ? '<th class="n">Pts</th>' : '') + '</tr>' + rows + '</table>' + extra + '<div class="row">' + (champ ? '<button data-a="champ">Continuar ›</button>' : '<button data-a="retry">↺ Repetir</button>') + '<button class="s" data-a="garage">🔧 Mejoras</button><button class="s" data-a="quit">Menú</button></div>', true);
@@ -5731,6 +5881,176 @@ function loop(t) {
 }
 function wxScreen() { }
 window.addEventListener('gamepadconnected', e => toast('🎮 Mando conectado', 1200));
+
+/* ═════════ Parrilla · modos extra: contrarreloj, reto diario, rally, eficiencia ═════════ */
+function copyText(t) {
+  let ok = false;
+  try { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(a); a.select(); ok = document.execCommand('copy'); a.remove(); } catch (e) {}
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Copiado', 900), () => {});
+  else toast(ok ? 'Copiado' : 'No se pudo copiar', 1200);
+}
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function dailyCfg(ds) {
+  const rnd = mulberry(+ds.replace(/-/g, '')), pick = a => a[Math.floor(rnd() * a.length)];
+  const tracks = FREE_TRACKS.filter(t => !['nordschleife', 'oval', 'indianapolis', 'daytona'].includes(t));
+  const sf = rnd(), surf = sf < 0.5 ? 'asfalto' : sf < 0.7 ? 'grava' : sf < 0.85 ? 'barro' : 'nieve';
+  return { track: pick(tracks), veh: pick(['hatch', 'hybrid', 'ev_hatch', 'sport', 'ev_sport', 'van']), day: pick(['dia', 'tarde', 'noche']), w: surf === 'asfalto' ? Math.floor(rnd() * 3) : 0, surf };
+}
+const trkN = t => (typeof trk === 'function' ? trk(t) : t);
+const surfRow = () => '<h2>Superficie</h2><div class="row">' + Object.keys(SURFS).map(k => '<button class="s' + ((SEL.qs || 'asfalto') === k ? ' sel' : '') + '" data-a="qs" data-p="' + k + '">' + SURFS[k].ic + ' ' + SURFS[k].n + '</button>').join('') + '</div>' +
+  ((SEL.qs || 'asfalto') !== 'asfalto' ? '<div class="muted">Agarre al ' + Math.round(SURFS[SEL.qs].grip * 100) + ' % del asfalto seco (aproximación: se escala el agarre del neumático, no se modela la deformación del terreno). Las IA ajustan el ritmo.</div>' : '');
+function modeFix(h) {
+  const qm = SEL.qmode || 'quick';
+  const T = { quick: ['Carrera rápida', ''], tt: [SEL.daily ? 'Reto diario' : 'Contrarreloj', SEL.daily ? SEL.daily : 'tú solo contra tu fantasma'], eco: ['Eficiencia', 'energía limitada: ahorra para llegar'] }[qm];
+  h = h.replace('<h1>Carrera rápida</h1>', '<h1>' + T[0] + (T[1] ? '<small>' + T[1] + '</small>' : '') + '</h1>');
+  let ex = surfRow();
+  if (qm === 'tt') ex += '<h2>Fantasma</h2><div class="row"><button class="s" data-a="ghCopy">Copiar mi fantasma</button><button class="s" data-a="ghPaste">Pegar fantasma</button></div><div class="muted">Pásate el fantasma con un amigo por mensaje: aparecerá como rival fantasma si coincidís en circuito y coche.</div>';
+  if (qm === 'eco') ex += '<div class="card"><div class="muted">Sin paradas. La energía alcanza para el 80 % de la carrera a ritmo normal: levanta el pie, aprovecha la inercia y, en eléctricos, la regeneración al frenar. Al final verás tu consumo estimado.</div></div>';
+  const my = Object.keys(LS.get('tracks', {}));
+  if (my.length) h = h.replace('<h2>Momento del día</h2>', '<h2>Mis circuitos</h2><div class="row">' + my.map(n => '<button class="s' + (SEL.qt === 'c:' + n ? ' sel' : '') + '" data-a="qt" data-p="c:' + n + '">✏ ' + n + '</button>').join('') + '</div><h2>Momento del día</h2>');
+  h = h.replace('<h2>Clase y coche</h2>', ex + '<h2>Clase y coche</h2>');
+  if (qm !== 'quick') h = h.replace('data-a="menu">‹ Volver', 'data-a="modes">‹ Volver');
+  if (SEL.daily) h = h.replace(/<h2>Circuito<\/h2><div class="row">.*?<\/div><h2>Momento del día<\/h2><div class="row">.*?<\/div><h2>Clima<\/h2><div class="row">.*?<\/div>/s, '<div class="card"><b>' + trkN(SEL.qt) + '</b> · ' + DAYS[SEL.qd].name + ' · ' + SEL.W[SEL.qw].n + ' · ' + SURFS[SEL.qs].n + '<br><span class="muted">Mismo reto para todos hoy. Coche fijado: ' + vLabel(SEL.veh) + '. Mejor tuyo: ' + (((LS.get('daily', {})[SEL.daily]) || {}).best ? fmtT(LS.get('daily', {})[SEL.daily].best) : '—') + '</span></div>')
+    .replace(/<h2>Clase y coche<\/h2>.*?(<h2>Color<\/h2>)/s, '$1');
+  return h;
+}
+function preFix(h) {
+  const P = SEL.pre; let note = '';
+  if (P.surf !== 'asfalto') note += '<div class="card">' + SURFS[P.surf].ic + ' <b>' + SURFS[P.surf].n + '</b> · menos agarre y ' + (P.surf === 'nieve' ? 'menos' : 'más') + ' desgaste de neumático.</div>';
+  if (P.tt) note += '<div class="card">Contrarreloj: sin rivales ni boxes. Cuenta tu mejor vuelta y compites contra tu fantasma.</div>';
+  if (P.eco) note += '<div class="card">Eficiencia: sin paradas y energía para el 80 % de la carrera. Conduce suave.</div>';
+  return h.replace('<h2>Estrategia</h2>', note + '<h2>Estrategia</h2>');
+}
+function ttOver() {
+  const me = R.players[0], laps = []; for (let i = 1; i < me.marks.length; i++) if (me.marks[i] != null && me.marks[i - 1] != null) laps.push(me.marks[i] - me.marks[i - 1]);
+  const best = me.best, ds = R.cfg.daily, prev = ds ? (LS.get('daily', {})[ds] || {}).best : null;
+  let rec = '';
+  if (ds && best) { const d = LS.get('daily', {}); if (!d[ds] || best < d[ds].best) { d[ds] = { best }; LS.set('daily', d); rec = '<div class="card"><b>🏅 Nuevo récord del reto de hoy</b></div>'; } }
+  const share = (ds ? 'Parrilla · reto ' + ds : 'Parrilla · contrarreloj') + ' · ' + trkN(trackName) + ' · ' + vLabel(me.id) + ' · ' + SURFS[R.surf].n + ' · ' + (best ? fmtT(best) : '—');
+  R.shareText = share;
+  ui('<h1>Contrarreloj<small>' + trkN(trackName) + ' · ' + SURFS[R.surf].n + '</small></h1><div class="card"><div style="font-size:22px"><b>' + (best ? fmtT(best) : '—') + '</b> mejor vuelta</div>' + (GH.best ? '<div class="muted">Fantasma guardado: ' + fmtT(GH.best.t) + '</div>' : '') + (prev && best ? '<div class="muted">Antes: ' + fmtT(prev) + '</div>' : '') + '</div>' + rec +
+    '<table><tr><th>Vuelta</th><th class="n">Tiempo</th></tr>' + laps.map((l, i) => '<tr class="' + (l === best ? 'me' : '') + '"><td>' + (i + 1) + '</td><td class="n">' + fmtT(l) + '</td></tr>').join('') + '</table>' +
+    '<div class="row"><button class="s" data-a="shareRes">Copiar resultado</button><button class="s" data-a="ghCopy">Copiar fantasma</button></div><div class="row"><button class="s" data-a="menu">Menú</button><button class="big" data-a="retry">↺ Repetir</button></div>');
+}
+function resExtra(me) {
+  if (!R.eco) return '';
+  const id = me.id, tank = EVCAP[id] || (VSPEC[id] ? VSPEC[id].tank / 0.74 : 40), ev = !!EVCAP[id];
+  const km = Math.min(R.laps * trackL, me.prog) / 1000, used = Math.max(0, 1 - me.fuel), nominal = 0.8 * (km * 1000 / (R.laps * trackL));
+  const c = (CONS[id] || 8) * (used / Math.max(1e-6, nominal)) , rating = c < (CONS[id] || 8) * 0.85 ? '🟢 muy eficiente' : c < (CONS[id] || 8) * 1.05 ? '🟡 normal' : '🔴 gastón';
+  return '<div class="card">🔋 Consumo estimado: <b>' + c.toFixed(1) + (ev ? ' kWh' : ' L') + '/100 km</b> · referencia ' + (CONS[id] || 8) + ' · ' + rating + '<br><span class="muted">Estimación del modelo arcade (' + km.toFixed(1) + ' km). Queda ' + Math.round(me.fuel * 100) + ' % de energía.</span></div>';
+}
+Object.assign(ACT, {
+  modes() {
+    SEL.daily = null; SEL.qmode = 'quick';
+    const dc = dailyCfg(todayStr()), best = (LS.get('daily', {})[todayStr()] || {}).best;
+    ui('<h1>Más modos</h1><div class="col">' +
+      '<button class="big" data-a="daily">📅 Reto diario<small style="display:block;font-weight:400">' + trkN(dc.track) + ' · ' + vLabel(dc.veh) + ' · ' + SURFS[dc.surf].n + (best ? ' · tu mejor ' + fmtT(best) : '') + '</small></button>' +
+      '<button class="big s" data-a="mTT">⏱ Contrarreloj<small style="display:block;font-weight:400">Tú solo contra tu fantasma</small></button>' +
+      '<button class="big s" data-a="mRally">🏔 Rally<small style="display:block;font-weight:400">Grava, barro o nieve en cualquier circuito</small></button>' +
+      '<button class="big s" data-a="mEco">🔋 Eficiencia<small style="display:block;font-weight:400">Energía limitada · consumo estimado al final</small></button>' +
+      '<button class="big s" data-a="lab">🔧 Laboratorio de setup<small style="display:block;font-weight:400">Presión, lastre y alerón · tiempo estimado</small></button>' +
+      '<button class="big s" data-a="editor">✏ Editor de circuitos<small style="display:block;font-weight:400">Dibuja tu pista y córrela</small></button>' +
+      '<button class="big s" data-a="menu">‹ Volver</button></div>');
+  },
+  daily() {
+    const ds = todayStr(), d = dailyCfg(ds); SEL.qmode = 'tt'; SEL.daily = ds; SEL.qt = d.track; SEL.qd = d.day; SEL.qw = d.w; SEL.qs = d.surf; SEL.veh = d.veh; SEL.cls = (Object.keys(CLASSES).find(k => CLASSES[k].ids.includes(d.veh)) || SEL.cls);
+    ACT.quick();
+  },
+  mTT() { SEL.qmode = 'tt'; SEL.daily = null; SEL.qs = 'asfalto'; ACT.quick(); },
+  mRally() { SEL.qmode = 'quick'; SEL.daily = null; if (!SEL.qs || SEL.qs === 'asfalto') SEL.qs = 'grava'; ACT.quick(); },
+  mEco() { SEL.qmode = 'eco'; SEL.daily = null; SEL.qs = 'asfalto'; if (!/^ev_/.test(SEL.veh || '')) { SEL.veh = 'ev_hatch'; SEL.cls = (Object.keys(CLASSES).find(k => CLASSES[k].ids.includes('ev_hatch')) || SEL.cls); } ACT.quick(); },
+  qs(p) { SEL.qs = p; ACT.quick(); },
+  shareRes() { copyText(R.shareText || ''); },
+  ghCopy() { const id = SEL.mode === 'quick' || !R.players.length ? SEL.veh : R.players[0].id, tn = R.players.length ? trackName : SEL.qt; const sf = R.players.length ? R.surf : SEL.qs; const g = LS.get('g.' + tn + (sf && sf !== 'asfalto' ? '~' + sf : '') + '.' + id, null); if (!g) { toast('Aún no tienes fantasma en este circuito y coche', 1800); return; } copyText('PG1:' + btoa(JSON.stringify({ tn, id, s: sf, g }))); },
+  ghPaste() {
+    ui('<h1>Pegar fantasma</h1><textarea id="gp" rows="5" style="width:100%;background:#111;color:#fff;border:1px solid #333;border-radius:8px;padding:8px;font:11px monospace" placeholder="PG1:…"></textarea><div class="row"><button class="s" data-a="quick">‹ Volver</button><button class="big" data-a="ghImport">Importar</button></div><p class="muted" id="gs"></p>');
+  },
+  ghImport() {
+    try {
+      const v = $('gp').value.trim(); if (!v.startsWith('PG1:')) throw new Error('formato');
+      const o = JSON.parse(atob(v.slice(4))); if (!o.g || !o.g.d || !o.g.t) throw new Error('datos');
+      const cur = LS.get('g.' + o.tn + (o.s && o.s !== 'asfalto' ? '~' + o.s : '') + '.' + o.id, null);
+      if (cur && cur.t <= o.g.t) { $('gs').textContent = 'Ya tienes un fantasma mejor (' + fmtT(cur.t) + ') que el importado (' + fmtT(o.g.t) + ').'; return; }
+      LS.set('g.' + o.tn + (o.s && o.s !== 'asfalto' ? '~' + o.s : '') + '.' + o.id, o.g); $('gs').textContent = '✔ Fantasma importado: ' + trkN(o.tn) + ' · ' + vLabel(o.id) + ' · ' + fmtT(o.g.t);
+    } catch (e) { $('gs').textContent = 'Código no válido.'; }
+  },
+});
+
+/* ═════════ Laboratorio de setup ═════════ */
+const POPT = { asfalto: 0, grava: -1, barro: -1, nieve: -2 };
+function setupOf(id) { SAVE.setups = SAVE.setups || {}; return SAVE.setups[id] || { pr: 0, cb: 0, bal: 0 }; }
+function setupMods(id, surf) {
+  const s = setupOf(id), popt = POPT[surf || 'asfalto'] || 0;
+  if (!s.pr && !s.cb && !s.bal) return null;
+  return { grip: (1 - 0.014 * Math.pow(s.pr - popt, 2) + 0.012 * Math.min(s.cb, 2) - 0.014 * Math.max(0, s.cb - 2)) * (1 + 0.0004 * s.bal), wear: (1 + 0.1 * s.pr) * (1 + 0.07 * Math.max(0, s.cb)) * (1 + 0.0015 * s.bal), ballast: s.bal };
+}
+function labLap(id, surf, tn) {
+  const keep = trackName; try { loadTrack(tn); const v = mkVeh(id), m = setupMods(id, surf) || { grip: 1, ballast: 0 }, SF = SURFS[surf || 'asfalto'];
+    const mu = v.muStatic * 0.55 * SF.grip * m.grip, a = 5 * v.mass / (v.mass + m.ballast), r = RL.compute(track, { mode: 'mincurv', step: 1.8, mu, aMax: a }); return r && r.lapTime; } catch (e) { return null; } finally { loadTrack(keep); }
+}
+Object.assign(ACT, {
+  lab() {
+    SEL.back = 'lab'; SEL.gid = SEL.gid || SEL.veh; const id = SEL.gid, s = setupOf(id), tn = SEL.qt || 'karting', sf = SEL.qs || 'asfalto';
+    const t0 = labLap(id, sf, tn); const m = setupMods(id, sf);
+    const row = (k, lab, vals, fmt) => '<h2>' + lab + '</h2><div class="row">' + vals.map(v => '<button class="s' + (s[k] === v ? ' sel' : '') + '" data-a="labSet" data-p="' + k + ':' + v + '">' + fmt(v) + '</button>').join('') + '</div>';
+    const base = (() => { const o = SAVE.setups[id]; SAVE.setups[id] = { pr: 0, cb: 0, bal: 0 }; const t = labLap(id, sf, tn); if (o) SAVE.setups[id] = o; else delete SAVE.setups[id]; return t; })();
+    const opt = (() => { let best = 1e9, bs = null; for (const pr of [-2, -1, 0, 1, 2]) for (const cb of [0, 1, 2, 3]) { const o = SAVE.setups[id]; SAVE.setups[id] = { pr, cb, bal: 0 }; const t = labLap(id, sf, tn); if (o) SAVE.setups[id] = o; else delete SAVE.setups[id]; if (t && t < best) { best = t; bs = { pr, cb }; } } return bs && Object.assign(bs, { t: best }); })();
+    ui('<h1>Laboratorio<small>' + vLabel(id) + ' · ' + trk(tn) + ' · ' + SURFS[sf].n + '</small></h1><div class="row">' + Object.keys(VSPEC).map(i => '<button class="s' + (i === id ? ' sel' : '') + '" data-a="labV" data-p="' + i + '">' + vLabel(i) + '</button>').join('') + '</div>' +
+      '<div class="row">' + Object.keys(SURFS).map(k => '<button class="s' + (sf === k ? ' sel' : '') + '" data-a="labS" data-p="' + k + '">' + SURFS[k].ic + '</button>').join('') + '<button class="s" data-a="labT">Circuito: ' + trk(tn) + ' ›</button></div>' +
+      row('pr', 'Presión de neumáticos', [-2, -1, 0, 1, 2], v => (v > 0 ? '+' : '') + v) + '<div class="muted">Menos presión = más huella (mejor en suelo suelto, más desgaste de flancos); más presión = menos agarre fuera de su punto óptimo, menos rodadura.</div>' +
+      row('cb', 'Caída (camber)', [0, 1, 2, 3, 4], v => v) + '<div class="muted">Más caída mejora el agarre en curva hasta 2 pasos; después pierde en recta y desgasta el borde.</div>' +
+      row('bal', 'Lastre (kg)', [0, 20, 40, 60], v => v) + '<div class="muted">Más masa: más inercia y desgaste; solo sirve para igualar coches.</div>' +
+      '<div class="card">Vuelta estimada: <b>' + (t0 ? fmtT(t0) : '—') + '</b>' + (base && t0 ? ' · ' + ((t0 - base) <= 0 ? '' : '+') + (t0 - base).toFixed(2) + ' s vs. base' : '') + (m ? '<br><span class="muted">Agarre ×' + m.grip.toFixed(3) + ' · desgaste ×' + m.wear.toFixed(2) + '</span>' : '') + (opt ? '<br><span class="muted">Mejor presión/caída para esta superficie: presión ' + opt.pr + ', caída ' + opt.cb + ' (' + fmtT(opt.t) + ')</span>' : '') + '</div>' +
+      '<div class="muted">Tiempo de línea ideal con el modelo de trazada (sin tráfico ni errores): sirve para comparar ajustes entre sí, no como tiempo real. El setup se aplica a este coche en todos los modos.</div>' +
+      '<div class="row"><button class="s" data-a="glb" data-p="' + id + '">📦 Modelo 3D propio (.glb) para este coche' + (CUSTOM[id] ? ' · ✔' : '') + '</button>' + (CUSTOM[id] ? '<button class="s" data-a="glbX" data-p="' + id + '">✕ Quitar</button>' : '') + '</div><div class="muted">Solo cambia el aspecto (no la física) y se pierde al recargar. Admite hasta 60 000 triángulos, sin texturas: usa el color base de cada material. Las ruedas se detectan por el nombre (wheel, rueda, tire…).</div>' +
+      '<div class="row"><button class="s" data-a="modes">‹ Volver</button><button class="s" data-a="labReset">Restablecer</button></div>');
+  },
+  labSet(p) { const [k, v] = p.split(':'); SAVE.setups = SAVE.setups || {}; const s = Object.assign({ pr: 0, cb: 0, bal: 0 }, SAVE.setups[SEL.gid]); s[k] = +v; SAVE.setups[SEL.gid] = s; saveAll(); ACT.lab(); },
+  labV(p) { SEL.gid = p; ACT.lab(); }, labS(p) { SEL.qs = p; ACT.lab(); },
+  labT() { const i = FREE_TRACKS.indexOf(SEL.qt || 'karting'); SEL.qt = FREE_TRACKS[(i + 1) % FREE_TRACKS.length]; ACT.lab(); },
+  glb(id) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.glb,model/gltf-binary'; i.onchange = () => { const f = i.files[0]; if (!f) return; f.arrayBuffer().then(buf => { try { const ref = M3.carMesh(id, V.create(id, { chem: true }, E), '#888888', true), m = GLB.carFromBuffer(buf, { L: ref.dim.L, zc: ref.dim.zc }); CUSTOM[id] = m; toast('Modelo cargado · ' + m.info.tris + ' triángulos · ' + (m.info.wheels ? 'ruedas detectadas' : 'sin ruedas detectadas (no girarán)'), 3200); ACT.lab(); } catch (e) { toast('No se pudo cargar: ' + e.message, 4200); } }); }; i.click(); },
+  glbX(id) { delete CUSTOM[id]; ACT.lab(); },
+  labReset() { if (SAVE.setups) delete SAVE.setups[SEL.gid]; saveAll(); ACT.lab(); },
+});
+
+/* ═════════ Editor de circuitos ═════════ */
+const EDP = { r: ['recta 60', 'Recta 60 m'], R: ['recta 150', 'Recta 150 m'], l: ['curva 40 90 0 0', '⤺ Curva izq 90°'], d: ['curva 40 -90 0 0', 'Curva der 90° ⤻'], L: ['curva 25 180 0 0', '⤺ Horquilla izq'], D: ['curva 25 -180 0 0', 'Horquilla der ⤻'], s: ['curva 80 45 0 0', '⤺ Suave izq 45°'], t: ['curva 80 -45 0 0', 'Suave der 45° ⤻'] };
+let ED = { name: 'Mi circuito', w: 12, segs: [], res: null };
+function edText() { return ED.segs.map(k => EDP[k][0]).join('\n'); }
+function edEval() {
+  if (!ED.segs.length) return (ED.res = { ok: false, msg: 'Añade tramos', pts: [] });
+  try {
+    const f = Tr.fitClosure(edText(), { width: ED.w });
+    const use = f && f.ok ? f.text : edText(), tk = Tr.fromText(use, ED.w), v = Tr.validate(tk), pts = Tr.polyline(tk, 4);
+    ED.res = { ok: !!(f && f.ok) && v.ok, text: use, msg: f && f.ok ? (v.ok ? '✔ Cierra y es válido' : '⚠ ' + v.errors.slice(0, 2).join(' · ')) : '✖ No se puede cerrar: ' + ((f && f.reason) || 'prueba otra combinación'), pts, len: tk.totalLength || 0, warn: v.warnings.slice(0, 2) };
+  } catch (e) { ED.res = { ok: false, msg: '✖ ' + e.message, pts: [] }; }
+  return ED.res;
+}
+function edSvg(pts) {
+  if (!pts.length) return '<div class="muted">Sin trazado todavía</div>';
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9; pts.forEach(p => { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); });
+  const W = Math.max(b - a, d - c, 50), cx = (a + b) / 2, cz = (c + d) / 2;
+  return '<svg viewBox="' + (-W / 2 * 1.1) + ' ' + (-W / 2 * 1.1) + ' ' + (W * 1.1) + ' ' + (W * 1.1) + '" style="width:100%;max-height:34vh;background:#111;border-radius:8px"><polyline fill="none" stroke="#ffc233" stroke-width="' + (W / 60) + '" points="' + pts.map(p => (p.x - cx).toFixed(1) + ',' + (-(p.z - cz)).toFixed(1)).join(' ') + '"/><circle cx="' + (pts[0].x - cx).toFixed(1) + '" cy="' + (-(pts[0].z - cz)).toFixed(1) + '" r="' + (W / 40) + '" fill="#4f8"/></svg>';
+}
+Object.assign(ACT, {
+  editor() {
+    SEL.back = 'editor'; const r = edEval(), mine = LS.get('tracks', {});
+    ui('<h1>Editor<small>' + ED.name + '</small></h1>' + edSvg(r.pts) + '<div class="card"><b>' + r.msg + '</b>' + (r.len ? ' · ' + Math.round(r.len) + ' m' : '') + ((r.warn || []).length ? '<br><span class="muted">' + r.warn.join(' · ') + '</span>' : '') + '<br><span class="muted">' + ED.segs.length + ' tramos. Al cerrar, el editor reescala giros y rectas para que cuadre.</span></div>' +
+      '<div class="row">' + Object.keys(EDP).map(k => '<button class="s" data-a="edAdd" data-p="' + k + '">' + EDP[k][1] + '</button>').join('') + '</div>' +
+      '<div class="row"><button class="s" data-a="edUndo">↶ Quitar último</button><button class="s" data-a="edClear">Vaciar</button><button class="s" data-a="edW">Ancho ' + ED.w + ' m</button><button class="s" data-a="edEx">Ejemplo</button></div>' +
+      '<div class="row"><button class="big" data-a="edSave"' + (r.ok ? '' : ' disabled') + '>💾 Guardar “' + ED.name + '”</button><button class="s" data-a="edName">Nombre…</button></div>' +
+      (Object.keys(mine).length ? '<h2>Mis circuitos</h2><div class="row">' + Object.keys(mine).map(n => '<button class="s" data-a="edLoad" data-p="' + n + '">' + n + '</button><button class="s" data-a="edDel" data-p="' + n + '">🗑</button>').join('') + '</div><div class="muted">Los guardados aparecen en Carrera rápida, Contrarreloj, Rally y Eficiencia.</div>' : '') +
+      '<div class="row"><button class="s" data-a="modes">‹ Volver</button></div>');
+  },
+  edAdd(p) { ED.segs.push(p); ACT.editor(); }, edUndo() { ED.segs.pop(); ACT.editor(); }, edClear() { ED.segs = []; ACT.editor(); },
+  edW() { ED.w = ED.w >= 20 ? 8 : ED.w + 4; ACT.editor(); },
+  edEx() { ED.segs = ['R', 'L', 'R', 'L', 'r', 'd', 'r', 'd', 'l']; ED.segs = ['R', 'L', 'R', 'L']; ACT.editor(); },
+  edName() { const n = (prompt('Nombre del circuito', ED.name) || '').replace(/[^\wáéíóúñÁÉÍÓÚÑ \-]/g, '').trim().slice(0, 24); if (n) ED.name = n; ACT.editor(); },
+  edSave() { const r = ED.res; if (!r || !r.ok) return; const m = LS.get('tracks', {}); m[ED.name] = { text: r.text, w: ED.w, segs: ED.segs.slice() }; LS.set('tracks', m); toast('Guardado', 1000); ACT.editor(); },
+  edLoad(p) { const m = LS.get('tracks', {})[p]; if (!m) return; ED.name = p; ED.w = m.w; ED.segs = (m.segs || []).slice(); ACT.editor(); },
+  edDel(p) { const m = LS.get('tracks', {}); delete m[p]; LS.set('tracks', m); ACT.editor(); },
+});
 
 /* ═════════ Parrilla · 2 móviles por WebRTC (anfitrión simula, invitado dibuja) ═════════ */
 const NET = { pc: null, ch: null, role: null, open: false, snaps: [], q: { up: 0, dn: 0, rst: 0, rev: 0, pit: 0, cam: 0, tg: 0 }, tIn: 0, tSl: 0, ver: 0 };
